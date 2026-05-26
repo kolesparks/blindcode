@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VIDE</title>
+</head>
+
+<body>
+
+<h1>BlindCode</h1>
+
+<audio id="model-audio"></audio>
+<audio id="user-audio"></audio>
+<button id="connect-button">connect</button>
+<script>
+
+async function connect() {
+
+const peerConnection = new RTCPeerConnection();
+const modelAudio = document.getElementById('model-audio');
+const userAudio = document.getElementById('user-audio');
+modelAudio.autoplay = true;
+peerConnection.ontrack = (e) => {
+  modelAudio.srcObject = e.streams[0];
+}
+const userMedia = await navigator.mediaDevices.getUserMedia({
+  audio: true
+});
+peerConnection.addTrack(userMedia.getTracks()[0]);
+const dataChannel = peerConnection.createDataChannel('oa-events');
+dataChannel.addEventListener('message', (e) => {
+  const event = JSON.parse(e.data);
+  console.log(event);
+
+  if (event.type === "response.done") {
+    if (event.response.status === "completed"){
+      const functionCall = event.response.output.find((o) => o.status === "completed" && o.type === "function_call");
+
+      const args = JSON.parse(functionCall.arguments);
+      console.log(`Function Call(${functionCall.call_id}: ${functionCall.name} with arg ${args}`);
+
+      fetch('/api/function_call', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          args,
+          name: functionCall.name,
+          call_id: functionCall.call_id
+        })
+      }).then((res) => {
+        res.json().then((resData) => {
+          dataChannel.send(JSON.stringify({
+            type: 'conversation.item.create',
+            item: {
+              type: 'function_call_output',
+              call_id: resData.call_id,
+              output: JSON.stringify(resData.output)
+            }
+          }));
+          dataChannel.send(JSON.stringify({ type: 'response.create' }));
+        });
+      })
+    }
+  }
+});
+const offer = await peerConnection.createOffer();
+await peerConnection.setLocalDescription(offer);
+const clientSecretsResponse = await fetch('/api/openai/v1/realtime/client_secrets');
+const clientSecretsResponseData = await clientSecretsResponse.json();
+const clientSecret = clientSecretsResponseData.value;
+const sdpResponse = await fetch('https://api.openai.com/v1/realtime/calls', {
+  method: 'POST',
+  body: offer.sdp,
+  headers: {
+    'Authorization': `Bearer ${clientSecret}`,
+    'Content-Type': 'application/sdp'
+  }
+});
+
+await peerConnection.setRemoteDescription({
+  type: 'answer',
+  sdp: await sdpResponse.text()
+});
+};
+
+const connectButton = document.getElementById('connect-button');
+connectButton.addEventListener('click', () => {
+  connect();
+});
+</script>
+</body
+
+</html>

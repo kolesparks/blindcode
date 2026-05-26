@@ -1,0 +1,51 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VIDE",
+    "description": "Voice-based Integrated Development Environemtn API",
+    "version": "v1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://thirsty-essay-onto.ngrok-free.dev/"
+    }
+  ],
+  "paths": {
+    "/readme": {
+      "get": {
+        "description": "get the contents of the project README.md file",
+        "operationId": "ReadREADME",
+        "parameters": []
+      },
+      "post": {
+        "description": "write the contents of the project README.md fie",
+        "operationId": "WriteREADME",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content"
+                ]
+              },
+              "example": {
+                "content": "Hello world"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {}
+  }
+}
